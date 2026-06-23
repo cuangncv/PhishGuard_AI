@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard AI Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-elements">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+
+    <main class="container">
+        <header class="glass-panel text-center">
+            <h1>🛡️ PhishGuard AI</h1>
+            <p>Multi-Agent Phishing Detection & Security Copilot</p>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Left Column: Input & Progress -->
+            <div class="left-column">
+                <section class="glass-panel input-section">
+                    <h2 style="margin-bottom: 1rem;">Analyze Email</h2>
+                    
+                    <textarea id="emailInput" placeholder="Paste email headers and body here..." rows="12"></textarea>
+                    <button id="analyzeBtn" class="btn primary-btn">
+                        <span class="btn-text">Run Security Analysis</span>
+                        <span class="loader hidden"></span>
+                    </button>
+                </section>
+
+                <!-- Agent Progress UI -->
+                <section id="progressPanel" class="glass-panel hidden" style="margin-top: 1rem;">
+                    <h3>🤖 Agent Execution Progress</h3>
+                    <ul id="progressList" class="progress-list">
+                        <!-- Progress items injected here -->
+                    </ul>
+                </section>
+            </div>
+
+            <!-- Right Column: Results & HITL -->
+            <section class="results-section">
+                <div id="resultsPanel" class="glass-panel hidden">
+                    <div class="verdict-header">
+                        <h2>Final Verdict</h2>
+                        <span id="verdictBadge" class="badge">PENDING</span>
+                    </div>
+                    
+                    <div id="piiBadge" class="hidden" style="text-align: center; margin-bottom: 1rem;">
+                        <span class="badge" style="background: #f59e0b; color: #fff; font-size: 0.9rem;">⚠️ PII Detected & Redacted before LLM processing</span>
+                    </div>
+
+                    <div class="score-container">
+                        <div class="score-circle">
+                            <span id="riskScore">0</span>
+                            <small>/100</small>
+                        </div>
+                    </div>
+
+                    <!-- HITL Panel -->
+                    <div id="hitlPanel" class="hitl-panel hidden" style="margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--dangerous); background: rgba(248, 113, 113, 0.1); border-radius: 8px;">
+                        <h3 style="color: var(--dangerous); margin-bottom: 0.5rem; margin-top:0;">⚠️ Human Review Required</h3>
+                        <p style="font-size: 0.9rem; margin-bottom: 1rem;">This email has been flagged as SUSPICIOUS. Please review the contents and make a final determination.</p>
+                        <div class="action-buttons" style="display: flex; gap: 1rem; justify-content: center;">
+                            <button id="confirmBtn" class="btn danger-btn" onclick="submitDecision('confirm_phishing')">Confirm Phishing</button>
+                            <button id="safeBtn" class="btn success-btn" onclick="submitDecision('mark_safe')">Mark Safe</button>
+                        </div>
+                    </div>
+
+                    <div id="reasonsBox" class="data-box">
+                        <h3>Top Reasons</h3>
+                        <ul id="reasonsList"></ul>
+                    </div>
+                    
+                    <!-- URL Analysis Panel -->
+                    <div id="urlAnalysisBox" class="data-box hidden">
+                        <h3>🔗 URL Analysis (MCP Server)</h3>
+                        <div id="urlResults"></div>
+                    </div>
+                    
+                    <div id="socBox" class="data-box">
+                        <h3>SOC Summary</h3>
+                        <p id="socSummary"></p>
+                    </div>
+                </div>
+
+                <!-- HITL Panel moved inside resultsPanel -->
+            </section>
+        </div>
+    </main>
+
+    <script>
+        let currentSessionId = null;
+
+        document.getElementById('analyzeBtn').addEventListener('click', async () => {
+            const content = document.getElementById('emailInput').value;
+            if (!content) return alert("Please enter email content");
+
+            const btn = document.getElementById('analyzeBtn');
+            const loader = btn.querySelector('.loader');
+            const text = btn.querySelector('.btn-text');
+            
+            // UI Loading state
+            text.textContent = "Analyzing...";
+            loader.classList.remove('hidden');
+            btn.disabled = true;
+            
+            document.getElementById('resultsPanel').classList.add('hidden');
+            document.getElementById('hitlPanel').classList.add('hidden');
+            
+            const progressPanel = document.getElementById('progressPanel');
+            progressPanel.classList.remove('hidden');
+            document.getElementById('progressList').innerHTML = '<li class="running"><span class="status-icon">⚙️</span> Running multi-agent workflow...</li>';
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email_content: content})
+                });
+                
+                const data = await response.json();
+                
+                // Mark progress as done
+                const list = document.getElementById('progressList');
+                list.innerHTML = '<li class="done"><span class="status-icon">✅</span> Workflow completed.</li>';
+
+                // Always save session ID so we can submit review later
+                currentSessionId = data.session_id;
+
+                if (data.status === 'pending_review') {
+                    showHITLPanel(data.state);
+                } else {
+                    showResults(data.state);
+                }
+            } catch (error) {
+                console.error("Analysis failed:", error);
+                const list = document.getElementById('progressList');
+                list.innerHTML = '<li class="done"><span class="status-icon">❌</span> Analysis failed. Check console.</li>';
+            } finally {
+                text.textContent = "Run Security Analysis";
+                loader.classList.add('hidden');
+                btn.disabled = false;
+            }
+        });
+
+        async function submitDecision(decision) {
+            if (!currentSessionId) return;
+            
+            document.getElementById('hitlPanel').classList.add('hidden');
+            
+            const btn = document.getElementById('analyzeBtn');
+            btn.disabled = true;
+            btn.querySelector('.btn-text').textContent = "Resuming Workflow...";
+            
+            try {
+                const response = await fetch(`/api/review/${currentSessionId}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({decision: decision})
+                });
+                
+                const data = await response.json();
+                showResults(data.state);
+            } catch (error) {
+                console.error("Review failed:", error);
+            } finally {
+                btn.querySelector('.btn-text').textContent = "Run Security Analysis";
+                btn.disabled = false;
+            }
+        }
+
+        function showHITLPanel(state) {
+            const panel = document.getElementById('hitlPanel');
+            panel.classList.remove('hidden');
+            showResults(state, true);
+        }
+
+        function showResults(state, isPending = false) {
+            const panel = document.getElementById('resultsPanel');
+            panel.classList.remove('hidden');
+            
+            if (!state) return;
+
+            const piiBadge = document.getElementById('piiBadge');
+            if (piiBadge) {
+                if (state.pii_redacted) {
+                    piiBadge.classList.remove('hidden');
+                } else {
+                    piiBadge.classList.add('hidden');
+                }
+            }
+
+            if (state.is_malicious_prompt && !state.report) {
+                const badge = document.getElementById('verdictBadge');
+                badge.textContent = "BLOCKED: INJECTION";
+                badge.className = "badge badge-dangerous";
+                document.getElementById('riskScore').textContent = "100";
+                document.getElementById('reasonsList').innerHTML = "<li>Malicious prompt injection detected by security screen.</li>";
+                document.getElementById('socSummary').textContent = "Input was blocked immediately before reaching LLM.";
+                document.getElementById('urlAnalysisBox').classList.add('hidden');
+                return;
+            }
+            
+            if (!state.report) return;
+            
+            const r = state.report;
+            const badge = document.getElementById('verdictBadge');
+            
+            // Show HITL panel if verdict is SUSPICIOUS
+            if (r.verdict === "SUSPICIOUS") {
+                const hitlPanel = document.getElementById('hitlPanel');
+                if (hitlPanel) hitlPanel.classList.remove('hidden');
+            }
+            
+            if (isPending) {
+                badge.textContent = "PENDING REVIEW";
+                badge.className = "badge badge-suspicious";
+            } else {
+                badge.textContent = r.verdict;
+                badge.className = `badge badge-${r.verdict.toLowerCase()}`;
+            }
+            
+            document.getElementById('riskScore').textContent = r.risk_score;
+            
+            const reasonsList = document.getElementById('reasonsList');
+            reasonsList.innerHTML = '';
+            r.top_reasons.forEach(reason => {
+                const li = document.createElement('li');
+                li.textContent = reason;
+                reasonsList.appendChild(li);
+            });
+            
+            // Render URL Analysis
+            const urlBox = document.getElementById('urlAnalysisBox');
+            const urlResults = document.getElementById('urlResults');
+            if (state.urls && state.urls.results && state.urls.results.length > 0) {
+                urlBox.classList.remove('hidden');
+                urlResults.innerHTML = '';
+                state.urls.results.forEach(u => {
+                    const div = document.createElement('div');
+                    div.style.marginBottom = '0.5rem';
+                    div.style.padding = '0.5rem';
+                    div.style.background = 'rgba(0,0,0,0.3)';
+                    div.style.borderRadius = '4px';
+                    
+                    let html = `<strong>${u.url}</strong><br>`;
+                    if (u.typosquatting && u.typosquatting.is_typosquatting) {
+                        html += `<span style="color:var(--dangerous)"><small>Typosquatting: ${u.typosquatting.target_brand} (Sim: ${u.typosquatting.similarity})</small></span><br>`;
+                    }
+                    if (u.heuristics && u.heuristics.flags && u.heuristics.flags.length > 0) {
+                        html += `<small>Flags: ${u.heuristics.flags.join(', ')}</small>`;
+                    }
+                    div.innerHTML = html;
+                    urlResults.appendChild(div);
+                });
+            } else {
+                urlBox.classList.add('hidden');
+            }
+            
+            document.getElementById('socSummary').textContent = r.soc_report_summary;
+            
+            // Append HITL result if available
+            if (state.human_review_result) {
+                document.getElementById('socSummary').innerHTML += `<br><br><strong style="color:#a78bfa">Human Override:</strong> ${state.human_review_result.toUpperCase()}`;
+            }
+        }
+    </script>
+</body>
+</html>

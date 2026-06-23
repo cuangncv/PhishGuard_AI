@@ -1,0 +1,243 @@
+:root {
+    --bg-dark: #0f0f1a;
+    --glass-bg: rgba(30, 27, 75, 0.4);
+    --glass-border: rgba(167, 139, 250, 0.2);
+    --primary: #7c3aed;
+    --primary-hover: #8b5cf6;
+    --safe: #10b981;
+    --suspicious: #f59e0b;
+    --dangerous: #ef4444;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+}
+
+/* Background Glowing Orbs */
+.background-elements {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+}
+.glow-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.5;
+}
+.orb-1 {
+    width: 400px; height: 400px;
+    background: #4c1d95;
+    top: -100px; left: -100px;
+}
+.orb-2 {
+    width: 300px; height: 300px;
+    background: #0f766e;
+    bottom: -50px; right: -50px;
+}
+
+/* Layout */
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+header h1 {
+    font-size: 2.5rem;
+    background: linear-gradient(to right, #a78bfa, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.5rem;
+}
+header p { color: var(--text-muted); }
+
+.text-center { text-align: center; }
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-top: 2rem;
+}
+
+@media (max-width: 768px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+}
+
+/* Glassmorphism Panel */
+.glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 2rem;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.input-section h2 { margin-bottom: 1rem; }
+textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    color: var(--text-main);
+    padding: 1rem;
+    font-family: monospace;
+    font-size: 0.9rem;
+    resize: vertical;
+    margin-bottom: 1rem;
+    transition: border-color 0.3s;
+}
+textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+/* Buttons */
+.btn {
+    width: 100%;
+    padding: 1rem;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+}
+.primary-btn {
+    background: var(--primary);
+    color: white;
+}
+.primary-btn:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-2px); }
+.primary-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+.success-btn { background: rgba(16, 185, 129, 0.2); border: 1px solid var(--safe); color: var(--safe); }
+.success-btn:hover { background: var(--safe); color: white; }
+
+.danger-btn { background: rgba(239, 68, 68, 0.2); border: 1px solid var(--dangerous); color: var(--dangerous); }
+.danger-btn:hover { background: var(--dangerous); color: white; }
+
+/* Loader */
+.loader {
+    border: 3px solid rgba(255,255,255,0.3);
+    border-top: 3px solid white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    animation: spin 1s linear infinite;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.hidden { display: none !important; }
+
+/* Results */
+.verdict-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+.badge {
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+}
+.badge-safe { background: rgba(16, 185, 129, 0.2); color: var(--safe); border: 1px solid var(--safe); }
+.badge-suspicious { background: rgba(245, 158, 11, 0.2); color: var(--suspicious); border: 1px solid var(--suspicious); }
+.badge-dangerous { background: rgba(239, 68, 68, 0.2); color: var(--dangerous); border: 1px solid var(--dangerous); }
+
+.score-container { text-align: center; margin-bottom: 2rem; }
+.score-circle {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.4);
+    border: 4px solid var(--primary);
+    box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+}
+.score-circle span { font-size: 3rem; font-weight: 700; margin-top: 30px; }
+.score-circle small { font-size: 1rem; color: var(--text-muted); margin-left: 2px; }
+
+.data-box {
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+}
+.data-box h3 { font-size: 1rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+#reasonsList { padding-left: 1.5rem; }
+#reasonsList li { margin-bottom: 0.5rem; }
+
+/* HITL Panel */
+.hitl-panel {
+    margin-top: 1rem;
+    border-color: var(--suspicious);
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+    text-align: center;
+    animation: pulse 2s infinite;
+}
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+    70% { box-shadow: 0 0 0 15px rgba(245, 158, 11, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+.alert-icon { font-size: 3rem; margin-bottom: 1rem; }
+.action-buttons {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+/* Progress List */
+.progress-list {
+    list-style: none;
+    margin-top: 1rem;
+}
+.progress-list li {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.3s;
+}
+.progress-list li.running {
+    border-left: 3px solid #38bdf8;
+    color: #38bdf8;
+    animation: pulse-bg 1.5s infinite;
+}
+.progress-list li.done {
+    border-left: 3px solid #10b981;
+    color: #94a3b8;
+}
+@keyframes pulse-bg {
+    0% { background: rgba(56, 189, 248, 0.05); }
+    50% { background: rgba(56, 189, 248, 0.15); }
+    100% { background: rgba(56, 189, 248, 0.05); }
+}
+.status-icon {
+    font-size: 1.1rem;
+}

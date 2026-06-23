@@ -1,0 +1,20 @@
+[project]
+name = "phishguard-ai"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+dependencies = [
+    "google-adk>=2.0.0,<3.0.0",
+    "google-genai",
+    "fastapi>=0.111.0",
+    "uvicorn>=0.30.0",
+    "jinja2",
+    "python-whois",
+    "python-Levenshtein",
+    "python-dotenv",
+    "mcp",
+    "pydantic",
+]
+
+[tool.setuptools]
+packages = ['app']
